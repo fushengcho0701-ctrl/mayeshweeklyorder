@@ -42,13 +42,13 @@
         .card-title { color: var(--fwu-main); font-weight: 700; border-left: 5px solid var(--fwu-main); padding-left: 12px; margin-bottom: 20px; }
         .card { border: none; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 25px; }
 
-        /* Grid Setup (用於 PLACE ORDER 頁面卡片維持 RWD) */
+        /* Grid Setup */
         .row-cols-custom-4 > .col { flex: 0 0 auto; width: 25%; }
         @media (max-width: 1400px) { .row-cols-custom-4 > .col { width: 33.33%; } }
         @media (max-width: 992px) { .row-cols-custom-4 > .col { width: 50%; } }
         @media (max-width: 576px) { .row-cols-custom-4 > .col { width: 100%; } }
 
-        /* Place Order 有圖精美卡片樣式 */
+        /* Place Order 卡片樣式 */
         .item-box { border-radius: 12px; overflow: hidden; background: white; border: 1px solid #eee; transition: 0.3s; height: 100%; display: flex; flex-direction: column; }
         .item-box:hover { box-shadow: 0 8px 20px rgba(0,0,0,0.08); }
         .img-container { width: 100%; height: 260px; background: #fff; overflow: hidden; border-bottom: 1px solid #f0f0f0; }
@@ -61,6 +61,10 @@
         .order-control { padding: 10px 15px; border-top: 1px solid #eee; background: #fafafa; }
         .unit-label { background: #f8f9fa; border: 1px solid #ced4da; border-left: none; padding: 0.375rem 0.5rem; border-radius: 0 0.375rem 0.375rem 0; font-weight: 800; min-width: 80px; text-align: center; font-size: 0.82rem; }
         .unit-highlight { color: white; background: var(--fwu-main); border-color: var(--fwu-main); }
+        
+        /* 規格下拉選單微調 */
+        .spec-select { border-color: #ced4da; font-weight: 600; color: #333; background-color: #fff; cursor: pointer; }
+        .spec-select:focus { border-color: var(--fwu-main); box-shadow: 0 0 0 0.2rem rgba(149, 197, 27, 0.25); }
 
         .btn-submit { background-color: var(--fwu-main); border: none; padding: 15px; font-weight: bold; border-radius: 12px; font-size: 1.25rem; color: white; transition: 0.2s; }
         .btn-submit:disabled { background-color: #a0a0a0 !important; cursor: not-allowed; }
@@ -140,7 +144,7 @@
                                             <option value="Loc18">Loc18-- Detroit</option>
                                             <option value="Loc19">Loc19-- Portland</option>
                                             <option value="Loc21">Loc21-- Seattle</option>
-                                            <option value="Loc21">Loc24-- Cleveland</option>
+                                            <option value="Loc24">Loc24-- Cleveland</option>
                                             <option value="Loc25">Loc25-- San Francisco</option>
                                             <option value="Loc33">Loc33-- Denver</option>
                                         </select>
@@ -279,11 +283,10 @@
         setInterval(updateTimer, 1000);
     }
 
-    /* 📅 限制 Shipping Date 僅能選擇每週五 (修正時區偏差) */
+    /* 📅 限制 Shipping Date 僅能選擇每週五 */
     function setupFridayOnlyDatePicker() {
         const dateInput = document.getElementById('inputDate');
         
-        // 格式化日期為 YYYY-MM-DD (完全使用本地時間，避免 toISOString 時區少一天的 bug)
         function formatDateToYYYYMMDD(dateObj) {
             const year = dateObj.getFullYear();
             const month = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -292,33 +295,23 @@
         }
 
         const today = new Date();
-        
-        // 計算最近的下一個週五（如果今天就是週五則帶入今天）
         let nextFriday = new Date(today);
-        let dayOfWeek = today.getDay(); // 0: 日, 1: 一, ..., 5: 五, 6: 六
+        let dayOfWeek = today.getDay();
         let daysUntilFriday = (5 - dayOfWeek + 7) % 7;
         nextFriday.setDate(today.getDate() + daysUntilFriday);
 
-        // 帶入預設週五日期
         dateInput.value = formatDateToYYYYMMDD(nextFriday);
 
-        // 當使用者嘗試手動更換日期時進行防呆檢驗
         dateInput.addEventListener('change', function() {
             if (!this.value) return;
-            
-            // 解析使用者選取的日期
             const parts = this.value.split('-');
             const selectedDate = new Date(parts[0], parts[1] - 1, parts[2]);
             
-            // 判斷是否為週五 (5 代表 Friday)
             if (selectedDate.getDay() !== 5) {
                 alert("Shipping Date is restricted to Fridays only.");
-                
-                // 自動修正為離選取日期最近的週五
                 let correctFriday = new Date(selectedDate);
                 let diff = (5 - selectedDate.getDay() + 7) % 7;
                 correctFriday.setDate(selectedDate.getDate() + diff);
-                
                 this.value = formatDateToYYYYMMDD(correctFriday);
             }
         });
@@ -326,7 +319,7 @@
 
     window.onload = function() {
         initDeadlineCountdown();
-        setupFridayOnlyDatePicker(); // 啟用週五日期防呆機制
+        setupFridayOnlyDatePicker();
 
         const orderForm = document.getElementById('orderForm');
         orderForm.addEventListener('keydown', function(event) {
@@ -351,7 +344,7 @@
         });
     };
 
-    /* 渲染下單相簿卡片網格 */
+    /* 🎨 渲染下單相簿卡片網格 (自動合併 Anthurium 尺寸為下拉選單) */
     function renderOrderGrid(vars) {
         const grid = document.getElementById('orderGrid');
         if(!vars || vars.length === 0) {
@@ -359,36 +352,129 @@
             return;
         }
 
-        grid.innerHTML = vars.map(v => {
-            const varietyName = v[0];
-            const itemIntro   = v[1] || '';
-            const imgUrl      = v[2] || 'https://via.placeholder.com/1000x1414';
-            const category    = v[3] || '';
-            
-            const unit = getOrderUnit(category, varietyName);
+        // 1. 資料預處理：將相同主名稱的 Anthurium 合併
+        const displayItems = [];
+        const anthuriumMap = new Map();
+
+        vars.forEach(v => {
+            const rawName  = (v[0] || '').toString().trim();
+            const intro    = (v[1] || '').toString().trim();
+            const imgUrl   = v[2] || 'https://via.placeholder.com/1000x1414';
+            const category = (v[3] || '').toString().trim();
+
+            if (!rawName) return;
+
+            const isAnthurium = category.toLowerCase().includes('anthurium') || rawName.toLowerCase().includes('anthurium');
+            // 抓取 "品種名 (尺寸)" 的格式，支援半形與全形括號
+            const match = rawName.match(/^(.+?)\s*[\(（](.+?)[\)）]$/);
+
+            if (isAnthurium && match) {
+                const baseName = match[1].trim(); // 例如 "Cupid"
+                const spec     = match[2].trim(); // 例如 "13-15 cm"
+                const groupKey = `${category.toLowerCase()}_${baseName.toLowerCase()}`;
+
+                if (!anthuriumMap.has(groupKey)) {
+                    const groupObj = {
+                        isGrouped: true,
+                        baseName: baseName,
+                        intro: intro,
+                        imgUrl: imgUrl,
+                        category: category,
+                        options: []
+                    };
+                    anthuriumMap.set(groupKey, groupObj);
+                    displayItems.push(groupObj);
+                }
+                
+                const existing = anthuriumMap.get(groupKey);
+                // 若第一筆沒有 intro 或圖片，後續有資料可自動補上
+                if (!existing.intro && intro) existing.intro = intro;
+                if (existing.imgUrl.includes('placeholder') && v[2]) existing.imgUrl = v[2];
+                
+                existing.options.push({
+                    spec: spec,
+                    fullName: rawName // 保留原始完整名稱供送出訂單與 CSV 使用
+                });
+            } else {
+                // 非合併品項 (Oncidium, Vanda 或無括號規格的品項) 維持原樣
+                displayItems.push({
+                    isGrouped: false,
+                    baseName: rawName,
+                    fullName: rawName,
+                    intro: intro,
+                    imgUrl: imgUrl,
+                    category: category
+                });
+            }
+        });
+
+        // 2. 產生 HTML 卡片
+        grid.innerHTML = displayItems.map((item, idx) => {
+            const unit = getOrderUnit(item.category, item.baseName);
             const isHighlightUnit = (unit === 'Bunches' || unit === 'stems');
-            
-            return `
-                <div class="col">
-                    <div class="item-box shadow-sm">
-                        <div class="img-container">
-                            <img src="${imgUrl}" class="img-item" loading="lazy">
-                        </div>
-                        <div class="box-body">
-                            <div class="box-variety">${category}</div>
-                            <div class="box-item-name">${varietyName}</div>
-                            ${itemIntro ? `<div class="box-intro">${itemIntro}</div>` : ''}
-                        </div>
-                        <div class="order-control">
-                            <div class="input-group input-group-sm">
-                                <span class="input-group-text bg-white fw-bold">Qty</span>
-                                <input type="number" class="form-control order-qty" data-name="${varietyName}" data-unit="${unit}" min="0" value="0" oninput="updateLiveSummary()">
-                                <span class="unit-label ${isHighlightUnit ? 'unit-highlight' : ''}">${unit}</span>
+
+            if (item.isGrouped) {
+                const defaultFullName = item.options[0].fullName;
+                const optionsHtml = item.options.map(opt => 
+                    `<option value="${opt.fullName}">${opt.spec}</option>`
+                ).join('');
+
+                return `
+                    <div class="col">
+                        <div class="item-box shadow-sm">
+                            <div class="img-container">
+                                <img src="${item.imgUrl}" class="img-item" loading="lazy">
+                            </div>
+                            <div class="box-body">
+                                <div class="box-variety">${item.category}</div>
+                                <div class="box-item-name">${item.baseName}</div>
+                                ${item.intro ? `<div class="box-intro">${item.intro}</div>` : ''}
+                            </div>
+                            <div class="order-control">
+                                <div class="mb-2">
+                                    <select class="form-select form-select-sm spec-select" onchange="handleSpecChange(this)">
+                                        ${optionsHtml}
+                                    </select>
+                                </div>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text bg-white fw-bold">Qty</span>
+                                    <input type="number" class="form-control order-qty" data-name="${defaultFullName}" data-unit="${unit}" min="0" value="0" oninput="updateLiveSummary()">
+                                    <span class="unit-label ${isHighlightUnit ? 'unit-highlight' : ''}">${unit}</span>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </div>`;
+                    </div>`;
+            } else {
+                return `
+                    <div class="col">
+                        <div class="item-box shadow-sm">
+                            <div class="img-container">
+                                <img src="${item.imgUrl}" class="img-item" loading="lazy">
+                            </div>
+                            <div class="box-body">
+                                <div class="box-variety">${item.category}</div>
+                                <div class="box-item-name">${item.baseName}</div>
+                                ${item.intro ? `<div class="box-intro">${item.intro}</div>` : ''}
+                            </div>
+                            <div class="order-control">
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text bg-white fw-bold">Qty</span>
+                                    <input type="number" class="form-control order-qty" data-name="${item.fullName}" data-unit="${unit}" min="0" value="0" oninput="updateLiveSummary()">
+                                    <span class="unit-label ${isHighlightUnit ? 'unit-highlight' : ''}">${unit}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+            }
         }).join('');
+    }
+
+    /* 🔄 切換尺寸下拉選單時，同步更新該卡片輸入框的品名並重算右側摘要 */
+    function handleSpecChange(selectEl) {
+        const controlBox = selectEl.closest('.order-control');
+        const qtyInput = controlBox.querySelector('.order-qty');
+        qtyInput.dataset.name = selectEl.value;
+        updateLiveSummary();
     }
 
     /* 右側 Sticky 即時購物車核心邏輯 */
